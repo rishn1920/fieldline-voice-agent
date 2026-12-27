@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FieldLine — Twilio ConversationRelay Voice AI Dispatch</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <strong>FieldLine Dispatch</strong>
+          <span>Twilio ConversationRelay · Track 1 Voice AI Agent</span>
+        </div>
+      </div>
+      <div class="badges">
+        <span id="conn-badge" class="badge badge-idle">Disconnected</span>
+        <span id="mode-badge" class="badge badge-info">Checking…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats-grid" aria-label="Dispatch summary">
+      <div class="stat-card"><strong id="stat-total">0</strong><span>Total Tickets</span></div>
+      <div class="stat-card"><strong id="stat-urgent">0</strong><span>Urgent Priority</span></div>
+      <div class="stat-card"><strong id="stat-scheduled">0</strong><span>Scheduled Callbacks</span></div>
+      <div class="stat-card"><strong id="stat-calls">0</strong><span>Active Calls</span></div>
+    </section>
+
+    <div class="layout">
+      <section class="panel call-panel">
+        <div class="panel-head">
+          <h2>ConversationRelay Call Simulator</h2>
+          <div class="btn-row">
+            <button type="button" id="btn-start-call" class="btn-primary">Start Call</button>
+            <button type="button" id="btn-interrupt" class="btn-secondary" disabled>Interrupt</button>
+            <button type="button" id="btn-end-call" class="btn-danger" disabled>Hang Up</button>
+          </div>
+        </div>
+        <p class="muted">Speaks the exact Twilio <code>/ws</code> JSON protocol (<code>setup</code>, <code>prompt</code>, <code>dtmf</code>, <code>interrupt</code>, streaming <code>text</code>, <code>end</code>).</p>
+
+        <div id="transcript" class="transcript" aria-live="polite">
+          <div class="empty-msg">Click <strong>Start Call</strong> to open a simulated ConversationRelay session.</div>
+        </div>
+
+        <form id="prompt-form" class="prompt-row">
+          <input id="prompt-input" type="text" placeholder="Type what the caller says… (e.g. Water pipe leaking in Unit 4A)" disabled />
+          <button type="submit" id="btn-send" class="btn-primary" disabled>Speak</button>
+        </form>
+
+        <div class="quick-row">
+          <span class="label-sm">Quick caller phrases:</span>
+          <button type="button" class="chip-btn" data-say="There is a water leak under the sink in Unit 4A">Water leak (urgent)</button>
+          <button type="button" class="chip-btn" data-say="Check status of FL-1001">Status FL-1001</button>
+          <button type="button" class="chip-btn" data-say="Schedule a callback tomorrow at 2 pm for FL-1001">Callback FL-1001</button>
+          <button type="button" class="chip-btn" data-dtmf="1">DTMF 1</button>
+          <button type="button" class="chip-btn" data-dtmf="2">DTMF 2</button>
+        </div>
+      </section>
+
+      <section class="panel tickets-panel">
+        <div class="panel-head">
+          <h2>Live Dispatch Queue</h2>
+          <button type="button" id="btn-refresh" class="btn-secondary btn-sm">Refresh</button>
+        </div>
+        <div id="ticket-list" class="ticket-list"></div>
+
+        <h3>Recent Relay Events</h3>
+        <ul id="event-list" class="event-list"></ul>
+      </section>
+    </div>
+
+    <section class="panel setup-panel">
+      <h2>Connect Your Real Twilio Number</h2>
+      <div class="code-grid">
+        <div>
+          <span class="label-sm">1. Health Check</span>
+          <pre>GET /health</pre>
+        </div>
+        <div>
+          <span class="label-sm">2. Twilio Voice Webhook (POST)</span>
+          <pre>https://&lt;your-host&gt;/twiml</pre>
+        </div>
+        <div>
+          <span class="label-sm">3. Relay WebSocket Endpoint</span>
+          <pre>wss://&lt;your-host&gt;/ws</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
