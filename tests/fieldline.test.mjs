@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import WebSocket from "ws";
 import crypto from "node:crypto";
 import { createFieldLineServer } from "../src/server.js";
@@ -34,6 +35,78 @@ test("TicketStore classifies urgent/high/normal priority and schedules callbacks
   const updated = store.scheduleCallback(urgent.id, "Tomorrow 9 AM");
   assert.equal(updated.status, "scheduled");
   assert.equal(updated.callbackSlot, "Tomorrow 9 AM");
+});
+
+test("HTTP /twiml verifies a valid signature directly and rejects tampering", async () => {
+  const authToken = "http-test-token";
+  const { server } = createFieldLineServer({ authToken });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const url = `http://127.0.0.1:${port}/twiml`;
+  const params = { From: "+15550123456", CallSid: "CA_HTTP_1" };
+  const data = url + Object.keys(params).sort().map((key) => key + params[key]).join("");
+  const signature = crypto.createHmac("sha1", authToken).update(data, "utf8").digest("base64");
+  const body = new URLSearchParams(params).toString();
+
+  try {
+    const ok = await fetch(url, {
+      method: "POST",
+      headers: { "X-Twilio-Signature": signature, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    assert.equal(ok.status, 200);
+    assert.match(await ok.text(), /<ConversationRelay/);
+
+    const bad = await fetch(url, {
+      method: "POST",
+      headers: { "X-Twilio-Signature": "bad-sig", "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    assert.equal(bad.status, 403);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("HTTP /twiml builds wss:// for proxy requests and verifies the public URL signature", async () => {
+  const authToken = "proxy-test-token";
+  const { server } = createFieldLineServer({ authToken });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const publicUrl = "https://example.com/twiml";
+  const params = { From: "+15550123456", CallSid: "CA_PROXY_1" };
+  const data = publicUrl + Object.keys(params).sort().map((key) => key + params[key]).join("");
+  const signature = crypto.createHmac("sha1", authToken).update(data, "utf8").digest("base64");
+  const body = new URLSearchParams(params).toString();
+
+  try {
+    const res = await new Promise((resolve, reject) => {
+      const req = http.request({
+        host: "127.0.0.1",
+        port,
+        path: "/twiml",
+        method: "POST",
+        headers: {
+          "X-Twilio-Signature": signature,
+          "X-Forwarded-Proto": "https",
+          Host: "example.com",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Length": Buffer.byteLength(body),
+        },
+      }, (response) => {
+        let xml = "";
+        response.on("data", (chunk) => (xml += chunk));
+        response.on("end", () => resolve({ status: response.statusCode, xml }));
+      });
+      req.on("error", reject);
+      req.write(body);
+      req.end();
+    });
+    assert.equal(res.status, 200);
+    assert.match(res.xml, /wss:\/\/example\.com\/ws/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test("HTTP /twiml, /health, and WebSocket ConversationRelay lifecycle work end-to-end", async () => {

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: fieldline-voice-agent
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: TWILIO_AUTH_TOKEN
+        sync: false

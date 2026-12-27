@@ -75,7 +75,9 @@ export function createFieldLineServer(options = {}) {
 
       if (authToken) {
         const signature = req.headers["x-twilio-signature"] || "";
-        const proto = req.headers["x-forwarded-proto"] || "https";
+        // Behind a proxy Twilio sends X-Forwarded-Proto; when the server is reached
+        // directly over HTTP, use the socket scheme so local signed requests also verify.
+        const proto = req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http");
         const fullUrl = `${proto}://${req.headers.host}${req.url}`;
         if (!verifyTwilioSignature({ authToken, signature, url: fullUrl, params })) {
           res.writeHead(403, { "Content-Type": "text/plain" });
